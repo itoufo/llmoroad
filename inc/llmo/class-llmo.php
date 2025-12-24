@@ -196,12 +196,18 @@ class Road_CMS_LLMO {
 			return $the_date;
 		}
 
+		// Already wrapped check
+		if ( strpos( $the_date, '<time' ) !== false ) {
+			return $the_date;
+		}
+
 		$post = get_post( $post );
 		if ( ! $post ) {
 			return $the_date;
 		}
 
-		$datetime = get_the_date( 'c', $post );
+		// Use mysql2date directly to avoid infinite loop
+		$datetime = mysql2date( 'c', $post->post_date );
 
 		return sprintf(
 			'<time datetime="%s" itemprop="datePublished">%s</time>',
@@ -223,12 +229,18 @@ class Road_CMS_LLMO {
 			return $the_date;
 		}
 
+		// Already wrapped check
+		if ( strpos( $the_date, '<time' ) !== false ) {
+			return $the_date;
+		}
+
 		$post = get_post( $post );
 		if ( ! $post ) {
 			return $the_date;
 		}
 
-		$datetime = get_the_modified_date( 'c', $post );
+		// Use mysql2date directly to avoid infinite loop
+		$datetime = mysql2date( 'c', $post->post_modified );
 
 		return sprintf(
 			'<time datetime="%s" itemprop="dateModified">%s</time>',
