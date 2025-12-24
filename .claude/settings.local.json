@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:media-growth.co.jp)",
+      "WebFetch(domain:digitalidentity.co.jp)",
+      "Bash(git clone:*)",
+      "Bash(rm:*)",
+      "Bash(git init:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(mkdir:*)",
+      "Bash(zip:*)",
+      "Bash(unzip:*)",
+      "Bash(composer install:*)",
+      "Bash(php -r \"copy\\(''https://getcomposer.org/installer'', ''composer-setup.php''\\);\")",
+      "Bash(php composer-setup.php:*)",
+      "Bash(php -r:*)",
+      "Bash(php composer.phar install:*)",
+      "Bash(git remote add:*)",
+      "Bash(git branch:*)",
+      "Bash(git push:*)",
+      "Bash(sort:*)",
+      "Bash(find:*)"
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+/*
+Theme Name: Road CMS
+Text Domain: road_cms
+Theme URI: https://github.com/yuho/road_cms
+Description: Road CMS is a WordPress theme optimized for LLMO (Large Language Model Optimization). Based on Lightning theme, it includes structured data (JSON-LD), llms.txt generation, and semantic HTML enhancements for better AI discoverability.
+Author: Road CMS Team
+Author URI: https://github.com/yuho/road_cms
+Version: 1.0.0
+Requires at least: 6.5
+Tested up to: 6.9
+Requires PHP: 7.4
+Tags: blog, one-column, custom-background, custom-colors, custom-logo, custom-menu, editor-style, featured-images, footer-widgets, full-width-template, sticky-post, theme-options, threaded-comments, translation-ready, block-styles, wide-blocks, llmo, structured-data, seo
+License: GNU General Public License v2 or later
+License URI: http://www.gnu.org/licenses/gpl-2.0.html
+
+Road CMS WordPress theme, Copyright (C) 2025 Road CMS Team
+Road CMS is licensed under the GPL.
+
+Road CMS WordPress Theme bundles the following third-party resources:
+
+Font Awesome icon font, Copyright 2012 Fonticons, Inc.
+its fonts are licensed under the terms of the SIL OFL License 1.1, and its code is licensed under the terms of the MIT license
+Source: https://fontawesome.com/
+
+Bootstrap framework, Copyright 2011 Bootstrap Authors and Twitter, Inc.
+Bootstrap is licensed under the terms of the MIT license
+Source: https://getbootstrap.com/
+
+CSS Simple Tree Shaking
+CSS Simple Tree Shaking is licensed under the terms of the GNU General Public License v2 license
+Source: https://celtislab.net/
+*/
