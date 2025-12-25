@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Class Road_CMS_LLMO
- * Main LLMO functionality loader
+ * Main LLMO functionality loader with lazy loading for memory efficiency
  */
 class Road_CMS_LLMO {
 
@@ -30,6 +30,13 @@ class Road_CMS_LLMO {
 	private $llmo_dir;
 
 	/**
+	 * Whether dependencies are loaded
+	 *
+	 * @var bool
+	 */
+	private $dependencies_loaded = false;
+
+	/**
 	 * Get instance
 	 *
 	 * @return Road_CMS_LLMO
@@ -42,47 +49,87 @@ class Road_CMS_LLMO {
 	}
 
 	/**
-	 * Constructor
+	 * Constructor - minimal initialization
 	 */
 	private function __construct() {
 		$this->llmo_dir = dirname( __FILE__ );
+
+		// Defer heavy initialization until WordPress is ready
+		add_action( 'init', array( $this, 'deferred_init' ), 20 );
+	}
+
+	/**
+	 * Deferred initialization - called after init action
+	 */
+	public function deferred_init() {
+		// Skip on AJAX requests unless specifically needed
+		if ( wp_doing_ajax() ) {
+			return;
+		}
+
+		// Skip on REST API requests
+		if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
+			return;
+		}
+
+		// Load dependencies lazily
 		$this->load_dependencies();
 		$this->init();
 	}
 
 	/**
-	 * Load dependencies
+	 * Load dependencies only when needed
 	 */
 	private function load_dependencies() {
-		require_once $this->llmo_dir . '/class-structured-data.php';
+		if ( $this->dependencies_loaded ) {
+			return;
+		}
+
+		// Only load llms.txt handler (lightweight, handles rewrite rules)
 		require_once $this->llmo_dir . '/class-llms-txt.php';
-		require_once $this->llmo_dir . '/class-llmo-admin.php';
+		Road_CMS_LLMS_Txt::get_instance();
+
+		// Load admin only in admin context
+		if ( is_admin() ) {
+			require_once $this->llmo_dir . '/class-llmo-admin.php';
+			Road_CMS_LLMO_Admin::get_instance();
+		}
+
+		// Load structured data only on frontend singular/front pages
+		if ( ! is_admin() ) {
+			add_action( 'wp', array( $this, 'maybe_load_structured_data' ), 5 );
+		}
+
+		$this->dependencies_loaded = true;
+	}
+
+	/**
+	 * Conditionally load structured data
+	 */
+	public function maybe_load_structured_data() {
+		// Only load on pages that need structured data
+		if ( is_singular() || is_front_page() || is_archive() ) {
+			require_once $this->llmo_dir . '/class-structured-data.php';
+			Road_CMS_Structured_Data::get_instance();
+		}
 	}
 
 	/**
 	 * Initialize LLMO features
 	 */
 	private function init() {
-		// Initialize structured data
-		Road_CMS_Structured_Data::get_instance();
+		// Only add frontend filters on frontend
+		if ( ! is_admin() ) {
+			// Add meta tags - only on singular pages
+			add_action( 'wp_head', array( $this, 'add_meta_tags' ), 1 );
 
-		// Initialize llms.txt
-		Road_CMS_LLMS_Txt::get_instance();
+			// Add semantic enhancements - only on singular pages
+			add_filter( 'the_content', array( $this, 'enhance_content_semantics' ), 99 );
 
-		// Initialize admin (only in admin)
-		if ( is_admin() ) {
-			Road_CMS_LLMO_Admin::get_instance();
+			// Add time element to post dates - only on frontend
+			add_filter( 'get_the_date', array( $this, 'wrap_date_in_time' ), 10, 3 );
+			add_filter( 'get_the_modified_date', array( $this, 'wrap_modified_date_in_time' ), 10, 3 );
 		}
-
-		// Add meta tags
-		add_action( 'wp_head', array( $this, 'add_meta_tags' ), 1 );
-
-		// Add semantic enhancements
-		add_filter( 'the_content', array( $this, 'enhance_content_semantics' ), 99 );
-
-		// Add time element to post dates
-		add_filter( 'get_the_date', array( $this, 'wrap_date_in_time' ), 10, 3 );
-		add_filter( 'get_the_modified_date', array( $this, 'wrap_modified_date_in_time' ), 10, 3 );
 	}
 
 	/**
@@ -102,8 +149,11 @@ class Road_CMS_LLMO {
 
 			// Article specific meta
 			if ( is_single() ) {
-				echo '<meta property="article:published_time" content="' . esc_attr( get_the_date( 'c' ) ) . '">' . "\n";
-				echo '<meta property="article:modified_time" content="' . esc_attr( get_the_modified_date( 'c' ) ) . '">' . "\n";
+				// Use mysql2date directly to get clean ISO format without HTML wrapping
+				$published_date = mysql2date( 'c', $post->post_date );
+				$modified_date  = mysql2date( 'c', $post->post_modified );
+				echo '<meta property="article:published_time" content="' . esc_attr( $published_date ) . '">' . "\n";
+				echo '<meta property="article:modified_time" content="' . esc_attr( $modified_date ) . '">' . "\n";
 
 				$author = get_the_author();
 				if ( $author ) {

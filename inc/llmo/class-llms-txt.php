@@ -203,76 +203,97 @@ class Road_CMS_LLMS_Txt {
 	}
 
 	/**
-	 * Generate full llms.txt content
+	 * Generate full llms.txt content with memory-efficient streaming
 	 *
 	 * @return string
 	 */
 	public function generate_full_content() {
-		$output = array();
+		// Use output buffering for memory efficiency
+		ob_start();
 
 		// Include basic content
-		$output[] = $this->generate_content();
-		$output[] = '';
-		$output[] = '---';
-		$output[] = '';
-		$output[] = '# Full Content';
-		$output[] = '';
+		echo $this->generate_content();
+		echo "\n\n---\n\n";
+		echo "# Full Content\n\n";
 
-		// All published pages
-		$pages = get_posts( array(
-			'post_type'      => 'page',
-			'post_status'    => 'publish',
-			'posts_per_page' => 50,
-			'orderby'        => 'menu_order',
-			'order'          => 'ASC',
-		) );
+		// Process pages in small batches
+		$this->output_posts_batch( 'page', 20, '## Pages' );
 
-		if ( $pages ) {
-			$output[] = '## Pages';
-			$output[] = '';
-			foreach ( $pages as $page ) {
-				$output[] = '### ' . esc_html( $page->post_title );
-				$output[] = 'URL: ' . get_permalink( $page->ID );
-				$output[] = '';
-				$output[] = wp_strip_all_tags( apply_filters( 'the_content', $page->post_content ) );
-				$output[] = '';
-				$output[] = '---';
-				$output[] = '';
-			}
+		// Process posts in small batches
+		$this->output_posts_batch( 'post', 30, '## Posts' );
+
+		return ob_get_clean();
+	}
+
+	/**
+	 * Output posts in memory-efficient batches
+	 *
+	 * @param string $post_type Post type.
+	 * @param int    $limit     Maximum posts to output.
+	 * @param string $heading   Section heading.
+	 */
+	private function output_posts_batch( $post_type, $limit, $heading ) {
+		global $wpdb;
+
+		// Use direct query for memory efficiency - only get IDs first
+		$post_ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT ID FROM {$wpdb->posts}
+				WHERE post_type = %s AND post_status = 'publish'
+				ORDER BY post_date DESC
+				LIMIT %d",
+				$post_type,
+				$limit
+			)
+		);
+
+		if ( empty( $post_ids ) ) {
+			return;
 		}
 
-		// All published posts
-		$posts = get_posts( array(
-			'post_type'      => 'post',
-			'post_status'    => 'publish',
-			'posts_per_page' => 100,
-			'orderby'        => 'date',
-			'order'          => 'DESC',
-		) );
+		echo "\n{$heading}\n\n";
 
-		if ( $posts ) {
-			$output[] = '## Posts';
-			$output[] = '';
-			foreach ( $posts as $post ) {
-				$output[] = '### ' . esc_html( $post->post_title );
-				$output[] = 'URL: ' . get_permalink( $post->ID );
-				$output[] = 'Date: ' . get_the_date( 'Y-m-d', $post->ID );
+		foreach ( $post_ids as $post_id ) {
+			// Get minimal post data
+			$post = get_post( $post_id );
+			if ( ! $post ) {
+				continue;
+			}
 
-				$categories = get_the_category( $post->ID );
-				if ( $categories ) {
-					$cat_names = wp_list_pluck( $categories, 'name' );
-					$output[]  = 'Categories: ' . implode( ', ', $cat_names );
+			echo '### ' . esc_html( $post->post_title ) . "\n";
+			echo 'URL: ' . get_permalink( $post_id ) . "\n";
+
+			if ( 'post' === $post_type ) {
+				echo 'Date: ' . mysql2date( 'Y-m-d', $post->post_date ) . "\n";
+
+				// Get categories efficiently
+				$terms = wp_get_post_terms( $post_id, 'category', array( 'fields' => 'names' ) );
+				if ( ! is_wp_error( $terms ) && ! empty( $terms ) ) {
+					echo 'Categories: ' . implode( ', ', $terms ) . "\n";
 				}
-
-				$output[] = '';
-				$output[] = wp_strip_all_tags( apply_filters( 'the_content', $post->post_content ) );
-				$output[] = '';
-				$output[] = '---';
-				$output[] = '';
 			}
-		}
 
-		return implode( "\n", $output );
+			echo "\n";
+
+			// Strip content without heavy apply_filters
+			// Only process shortcodes, skip the_content filters for performance
+			$content = $post->post_content;
+			if ( has_blocks( $content ) ) {
+				// For block content, render blocks but skip most filters
+				$content = do_blocks( $content );
+			} else {
+				// For classic content, just do shortcodes
+				$content = do_shortcode( $content );
+			}
+			echo wp_strip_all_tags( $content ) . "\n";
+
+			echo "\n---\n\n";
+
+			// Free memory
+			wp_cache_delete( $post_id, 'posts' );
+			wp_cache_delete( $post_id, 'post_meta' );
+			clean_post_cache( $post_id );
+		}
 	}
 
 	/**

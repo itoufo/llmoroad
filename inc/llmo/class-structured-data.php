@@ -45,8 +45,9 @@ class Road_CMS_Structured_Data {
 	 * Constructor
 	 */
 	private function __construct() {
-		add_action( 'wp_head', array( $this, 'output_structured_data' ), 1 );
-		add_action( 'wp', array( $this, 'generate_schemas' ) );
+		// Generate and output schemas at wp_head for efficiency
+		// This runs later, after 'wp' action, so all conditionals work
+		add_action( 'wp_head', array( $this, 'output_structured_data' ), 2 );
 	}
 
 	/**
@@ -187,14 +188,18 @@ class Road_CMS_Structured_Data {
 
 		$post_type = is_page() ? 'WebPage' : 'Article';
 
+		// Use mysql2date directly to get clean ISO format without HTML wrapping
+		$published_date = mysql2date( 'c', $post->post_date );
+		$modified_date  = mysql2date( 'c', $post->post_modified );
+
 		$schema = array(
 			'@context'      => 'https://schema.org',
 			'@type'         => $post_type,
 			'@id'           => get_permalink( $post->ID ) . '#article',
 			'headline'      => get_the_title( $post->ID ),
 			'url'           => get_permalink( $post->ID ),
-			'datePublished' => get_the_date( 'c', $post->ID ),
-			'dateModified'  => get_the_modified_date( 'c', $post->ID ),
+			'datePublished' => $published_date,
+			'dateModified'  => $modified_date,
 			'mainEntityOfPage' => array(
 				'@type' => 'WebPage',
 				'@id'   => get_permalink( $post->ID ),
